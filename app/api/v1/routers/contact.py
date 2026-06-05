@@ -1,8 +1,8 @@
 import logging
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, status
 
-from app.config.i18n import get_locale, t
+from app.config.i18n import t
 from app.config.limiter import limiter
 from app.schemas.contact import ContactForm
 from app.services.email_service import send_contact_email
@@ -17,13 +17,9 @@ router = APIRouter()
 async def contact(
     request: Request,
     form: ContactForm,
-    accept_language: str | None = Header(default=None),
 ):
-    locale = get_locale(accept_language)
-
-    # Honeypot: silently reject bots that fill the hidden field
     if form.website:
-        return {"message": t("contact.success", locale)}
+        return {"message": t("contact.success")}
 
     try:
         await send_contact_email(
@@ -33,10 +29,10 @@ async def contact(
             company=form.company,
             message=form.message,
         )
-        return {"message": t("contact.success", locale)}
+        return {"message": t("contact.success")}
     except Exception:
         logger.exception("Failed to send contact email from %s", form.email)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=t("contact.error", locale),
+            detail=t("contact.error"),
         )

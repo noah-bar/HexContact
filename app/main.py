@@ -10,6 +10,7 @@ from app.api.handlers import rate_limit_exceeded_handler, validation_exception_h
 from app.api.v1.router import router
 from app.config.env import env
 from app.config.limiter import limiter
+from app.middleware.locale_middleware import locale_middleware
 
 logging.basicConfig(
     level=logging.INFO,
@@ -33,6 +34,7 @@ app.add_middleware(
 )
 app.state.limiter = limiter
 app.add_middleware(SlowAPIMiddleware)
+app.middleware("http")(locale_middleware)
 
 # Routers
 app.include_router(router)

@@ -1,3 +1,5 @@
+from contextvars import ContextVar
+
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "contact.success": "Your message has been sent successfully.",
@@ -20,6 +22,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 }
 
 DEFAULT_LOCALE = "en"
+SUPPORTED_LOCALES = set(TRANSLATIONS)
 
 VALIDATION_ERROR_MAP: dict[str, str] = {
     "missing": "validation.missing",
@@ -27,18 +30,22 @@ VALIDATION_ERROR_MAP: dict[str, str] = {
     "value_error": "validation.email",
 }
 
-
-def get_locale(accept_language: str | None) -> str:
-    if not accept_language:
-        return DEFAULT_LOCALE
-    lang = accept_language.split(",")[0].split(";")[0].strip()[:2].lower()
-    return lang if lang in TRANSLATIONS else DEFAULT_LOCALE
+_locale_var: ContextVar[str] = ContextVar("locale", default=DEFAULT_LOCALE)
 
 
-def t(key: str, locale: str) -> str:
+def set_locale(locale: str) -> None:
+    _locale_var.set(locale if locale in SUPPORTED_LOCALES else DEFAULT_LOCALE)
+
+
+def get_locale() -> str:
+    return _locale_var.get()
+
+
+def t(key: str) -> str:
+    locale = _locale_var.get()
     return TRANSLATIONS.get(locale, TRANSLATIONS[DEFAULT_LOCALE]).get(key, key)
 
 
-def t_validation(error_type: str, locale: str) -> str:
+def t_validation(error_type: str) -> str:
     key = VALIDATION_ERROR_MAP.get(error_type, "validation.unknown")
-    return t(key, locale)
+    return t(key)
