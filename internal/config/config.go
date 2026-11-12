@@ -9,6 +9,7 @@ import (
 )
 
 type Config struct {
+	Port string
 	Mail mail.Config
 }
 
@@ -17,7 +18,13 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("load .env: %w", err)
 	}
 
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3000"
+	}
+
 	return Config{
+		Port: port,
 		Mail: mail.Config{
 			Host:     env.Must("SMTP_HOST"),
 			Port:     env.Must("SMTP_PORT"),

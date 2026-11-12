@@ -20,6 +20,7 @@ func main() {
 	mux := http.NewServeMux()
 	routes.RegisterRoutes(mux, routes.Deps{Mailer: sender})
 
-	log.Println("listening on :3000")
-	log.Fatal(http.ListenAndServe(":3000", mux))
+	addr := ":" + cfg.Port
+	log.Println("listening on " + addr)
+	log.Fatal(http.ListenAndServe(addr, mux))
 }
