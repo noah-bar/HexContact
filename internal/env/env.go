@@ -3,6 +3,7 @@ package env
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -31,7 +32,9 @@ func Load(path string) error {
 		key = strings.TrimSpace(key)
 		value = strings.Trim(strings.TrimSpace(value), `"'`)
 		if _, exists := os.LookupEnv(key); !exists {
-			os.Setenv(key, value)
+			if err := os.Setenv(key, value); err != nil {
+				return fmt.Errorf("set %q: %w", key, err)
+			}
 		}
 	}
 	return scanner.Err()
