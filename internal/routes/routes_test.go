@@ -13,9 +13,9 @@ func TestContactRouteRateLimit(t *testing.T) {
 	mux := http.NewServeMux()
 	RegisterRoutes(mux, Deps{})
 
-	post := func(ip, port string) *httptest.ResponseRecorder {
+	post := func(path, ip, port string) *httptest.ResponseRecorder {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader("{}"))
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
 		req.RemoteAddr = ip + ":" + port
 		req.Header.Set("X-Forwarded-For", "203.0.113.10")
 		rec := httptest.NewRecorder()
@@ -24,12 +24,12 @@ func TestContactRouteRateLimit(t *testing.T) {
 	}
 
 	for i := range 5 {
-		if rec := post("192.0.2.1", strconv.Itoa(1000+i)); rec.Code != http.StatusBadRequest {
+		if rec := post("/api/v1/contact", "192.0.2.1", strconv.Itoa(1000+i)); rec.Code != http.StatusBadRequest {
 			t.Fatalf("request %d: got status %d, want %d", i+1, rec.Code, http.StatusBadRequest)
 		}
 	}
 
-	rec := post("192.0.2.1", "2000")
+	rec := post("/api/contact", "192.0.2.1", "2000")
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("got status %d, want %d", rec.Code, http.StatusTooManyRequests)
 	}
@@ -42,7 +42,7 @@ func TestContactRouteRateLimit(t *testing.T) {
 		t.Errorf("unexpected response: %v, decode error: %v", body, err)
 	}
 
-	if rec := post("192.0.2.2", "1000"); rec.Code != http.StatusBadRequest {
+	if rec := post("/api/contact", "192.0.2.2", "1000"); rec.Code != http.StatusBadRequest {
 		t.Errorf("other IP: got status %d, want %d", rec.Code, http.StatusBadRequest)
 	}
 }

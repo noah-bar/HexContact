@@ -15,6 +15,8 @@ type Deps struct {
 
 func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 	contactsHandler := contacts.NewHandler(deps.Mailer)
+	contact := ratelimit.Wrap(http.HandlerFunc(contactsHandler.Contact), 5, time.Minute)
 
-	mux.Handle("POST /api/contact", ratelimit.Wrap(http.HandlerFunc(contactsHandler.Contact), 5, time.Minute))
+	mux.Handle("POST /api/v1/contact", contact)
+	mux.Handle("POST /api/contact", contact)
 }
