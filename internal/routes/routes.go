@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"hex-tech.ch/hex-contact/internal/contacts"
+	"hex-tech.ch/hex-contact/internal/helpers"
 	"hex-tech.ch/hex-contact/internal/mail"
 	"hex-tech.ch/hex-contact/internal/ratelimit"
 )
@@ -19,4 +20,7 @@ func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 
 	mux.Handle("POST /api/v1/contact", contact)
 	mux.Handle("POST /api/contact", contact)
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		helpers.WriteOK(w, map[string]string{"status": "ok"})
+	})
 }
