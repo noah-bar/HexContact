@@ -8,7 +8,7 @@ import (
 
 var errHoneypot = errors.New("website must be empty")
 
-type ContactRequest struct {
+type contactRequest struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Body  string `json:"body"`
@@ -17,7 +17,7 @@ type ContactRequest struct {
 	Website string `json:"website"`
 }
 
-func (req *ContactRequest) validate() error {
+func (req *contactRequest) validate() error {
 	req.Name = strings.TrimSpace(req.Name)
 	req.Email = strings.TrimSpace(req.Email)
 	req.Body = strings.TrimSpace(req.Body)

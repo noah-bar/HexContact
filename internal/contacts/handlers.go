@@ -10,20 +10,20 @@ import (
 	"hex-tech.ch/hex-contact/internal/helpers"
 )
 
-type MailSender interface {
+type mailSender interface {
 	Send(subject, body, replyTo string) error
 }
 
 type Handler struct {
-	mailer MailSender
+	mailer mailSender
 }
 
-func NewHandler(mailer MailSender) *Handler {
+func NewHandler(mailer mailSender) *Handler {
 	return &Handler{mailer: mailer}
 }
 
 func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
-	var req ContactRequest
+	var req contactRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		helpers.WriteErr(w, map[string]string{"error": "Invalid request body"})

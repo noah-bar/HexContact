@@ -8,49 +8,49 @@ import (
 func TestContactRequestValidate(t *testing.T) {
 	tests := []struct {
 		name    string
-		req     ContactRequest
+		req     contactRequest
 		wantErr string
 	}{
 		{
 			name: "valid",
-			req:  ContactRequest{Name: "Bob", Email: "bob@example.com", Body: "Hello"},
+			req:  contactRequest{Name: "Bob", Email: "bob@example.com", Body: "Hello"},
 		},
 		{
 			name: "empty body is allowed",
-			req:  ContactRequest{Name: "Bob", Email: "bob@example.com"},
+			req:  contactRequest{Name: "Bob", Email: "bob@example.com"},
 		},
 		{
 			name: "whitespace-only website is allowed",
-			req:  ContactRequest{Name: "Bob", Email: "bob@example.com", Website: " \t "},
+			req:  contactRequest{Name: "Bob", Email: "bob@example.com", Website: " \t "},
 		},
 		{
 			name:    "missing name",
-			req:     ContactRequest{Name: "   ", Email: "bob@example.com"},
+			req:     contactRequest{Name: "   ", Email: "bob@example.com"},
 			wantErr: "name is required",
 		},
 		{
 			name:    "name with header injection",
-			req:     ContactRequest{Name: "Bob\r\nBcc: x@y.com", Email: "bob@example.com"},
+			req:     contactRequest{Name: "Bob\r\nBcc: x@y.com", Email: "bob@example.com"},
 			wantErr: "name is invalid",
 		},
 		{
 			name:    "name too long",
-			req:     ContactRequest{Name: strings.Repeat("a", 101), Email: "bob@example.com"},
+			req:     contactRequest{Name: strings.Repeat("a", 101), Email: "bob@example.com"},
 			wantErr: "name is too long",
 		},
 		{
 			name:    "invalid email",
-			req:     ContactRequest{Name: "Bob", Email: "not-an-email"},
+			req:     contactRequest{Name: "Bob", Email: "not-an-email"},
 			wantErr: "email is invalid",
 		},
 		{
 			name:    "email with display name",
-			req:     ContactRequest{Name: "Bob", Email: "Bob <bob@example.com>"},
+			req:     contactRequest{Name: "Bob", Email: "Bob <bob@example.com>"},
 			wantErr: "email is invalid",
 		},
 		{
 			name:    "body too long",
-			req:     ContactRequest{Name: "Bob", Email: "bob@example.com", Body: strings.Repeat("a", 5001)},
+			req:     contactRequest{Name: "Bob", Email: "bob@example.com", Body: strings.Repeat("a", 5001)},
 			wantErr: "body is too long",
 		},
 	}
@@ -73,7 +73,7 @@ func TestContactRequestValidate(t *testing.T) {
 }
 
 func TestContactRequestValidateTrimsFields(t *testing.T) {
-	req := ContactRequest{Name: "  Bob  ", Email: " bob@example.com ", Body: "\n Hello \n"}
+	req := contactRequest{Name: "  Bob  ", Email: " bob@example.com ", Body: "\n Hello \n"}
 
 	if err := req.validate(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
