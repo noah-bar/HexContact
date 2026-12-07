@@ -39,8 +39,9 @@ func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	subject := "Nouveau message de contact de " + req.Name
-	body := fmt.Sprintf("Nom : %s\nEmail : %s\n\n%s", req.Name, req.Email, req.Body)
+	subject := "Nouveau message de contact de " + req.FirstName + " " + req.LastName
+	body := fmt.Sprintf("Prénom : %s\nNom : %s\nEmail : %s\nSociété : %s\n\n%s",
+		req.FirstName, req.LastName, req.Email, req.Company, req.Message)
 
 	if err := h.mailer.Send(subject, body, req.Email); err != nil {
 		log.Printf("contact: send mail: %v", err)

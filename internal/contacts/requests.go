@@ -2,51 +2,66 @@ package contacts
 
 import (
 	"errors"
+	"fmt"
 	"net/mail"
 	"strings"
+	"unicode/utf8"
 )
 
 var errHoneypot = errors.New("website must be empty")
 
 type contactRequest struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	Body  string `json:"body"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Email     string `json:"email"`
+	Company   string `json:"company"`
+	Message   string `json:"message"`
 
-	// Honey pote
+	// Honeypot
 	Website string `json:"website"`
 }
 
 func (req *contactRequest) validate() error {
-	req.Name = strings.TrimSpace(req.Name)
+	req.FirstName = strings.TrimSpace(req.FirstName)
+	req.LastName = strings.TrimSpace(req.LastName)
 	req.Email = strings.TrimSpace(req.Email)
-	req.Body = strings.TrimSpace(req.Body)
+	req.Company = strings.TrimSpace(req.Company)
+	req.Message = strings.TrimSpace(req.Message)
 	req.Website = strings.TrimSpace(req.Website)
 
 	if req.Website != "" {
 		return errHoneypot
 	}
 
-	if req.Name == "" {
-		return errors.New("name is required")
+	if err := validateName("firstName", req.FirstName); err != nil {
+		return err
 	}
-
-	if strings.ContainsAny(req.Name, "\r\n") {
-		return errors.New("name is invalid")
+	if err := validateName("lastName", req.LastName); err != nil {
+		return err
 	}
-
-	if len(req.Name) > 100 {
-		return errors.New("name is too long")
-	}
-
 	addr, err := mail.ParseAddress(req.Email)
 	if err != nil || req.Email != addr.Address {
 		return errors.New("email is invalid")
 	}
 
-	if len(req.Body) > 5000 {
-		return errors.New("body is too long")
+	if utf8.RuneCountInString(req.Company) > 150 {
+		return errors.New("company is too long")
 	}
+	if utf8.RuneCountInString(req.Message) > 2000 {
+		return errors.New("message is too long")
+	}
+	return nil
+}
 
+func validateName(field, value string) error {
+	if value == "" {
+		return fmt.Errorf("%s is required", field)
+	}
+	if strings.ContainsAny(value, "\r\n") {
+		return fmt.Errorf("%s is invalid", field)
+	}
+	if utf8.RuneCountInString(value) > 100 {
+		return fmt.Errorf("%s is too long", field)
+	}
 	return nil
 }

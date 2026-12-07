@@ -13,45 +13,62 @@ func TestContactRequestValidate(t *testing.T) {
 	}{
 		{
 			name: "valid",
-			req:  contactRequest{Name: "Bob", Email: "bob@example.com", Body: "Hello"},
+			req:  contactRequest{FirstName: "Bob", LastName: "Martin", Email: "bob@example.com", Company: "Acme", Message: "Hello"},
 		},
 		{
-			name: "empty body is allowed",
-			req:  contactRequest{Name: "Bob", Email: "bob@example.com"},
+			name: "optional fields omitted",
+			req:  contactRequest{FirstName: "Bob", LastName: "Martin", Email: "bob@example.com"},
 		},
 		{
 			name: "whitespace-only website is allowed",
-			req:  contactRequest{Name: "Bob", Email: "bob@example.com", Website: " \t "},
+			req:  contactRequest{FirstName: "Bob", LastName: "Martin", Email: "bob@example.com", Website: " \t "},
 		},
 		{
-			name:    "missing name",
-			req:     contactRequest{Name: "   ", Email: "bob@example.com"},
-			wantErr: "name is required",
+			name:    "missing first name",
+			req:     contactRequest{FirstName: "   ", LastName: "Martin", Email: "bob@example.com"},
+			wantErr: "firstName is required",
 		},
 		{
-			name:    "name with header injection",
-			req:     contactRequest{Name: "Bob\r\nBcc: x@y.com", Email: "bob@example.com"},
-			wantErr: "name is invalid",
+			name:    "missing last name",
+			req:     contactRequest{FirstName: "Bob", Email: "bob@example.com"},
+			wantErr: "lastName is required",
 		},
 		{
-			name:    "name too long",
-			req:     contactRequest{Name: strings.Repeat("a", 101), Email: "bob@example.com"},
-			wantErr: "name is too long",
+			name:    "last name with line break",
+			req:     contactRequest{FirstName: "Bob", LastName: "Martin\r\nextra", Email: "bob@example.com"},
+			wantErr: "lastName is invalid",
+		},
+		{
+			name:    "first name too long",
+			req:     contactRequest{FirstName: strings.Repeat("é", 101), LastName: "Martin", Email: "bob@example.com"},
+			wantErr: "firstName is too long",
+		},
+		{
+			name: "Unicode fields at their limits after trimming",
+			req: contactRequest{
+				FirstName: " " + strings.Repeat("é", 100), LastName: strings.Repeat("é", 100), Email: "bob@example.com",
+				Company: strings.Repeat("é", 150) + " ", Message: strings.Repeat("é", 2000) + "\n",
+			},
 		},
 		{
 			name:    "invalid email",
-			req:     contactRequest{Name: "Bob", Email: "not-an-email"},
+			req:     contactRequest{FirstName: "Bob", LastName: "Martin", Email: "not-an-email"},
 			wantErr: "email is invalid",
 		},
 		{
 			name:    "email with display name",
-			req:     contactRequest{Name: "Bob", Email: "Bob <bob@example.com>"},
+			req:     contactRequest{FirstName: "Bob", LastName: "Martin", Email: "Bob <bob@example.com>"},
 			wantErr: "email is invalid",
 		},
 		{
-			name:    "body too long",
-			req:     contactRequest{Name: "Bob", Email: "bob@example.com", Body: strings.Repeat("a", 5001)},
-			wantErr: "body is too long",
+			name:    "company too long",
+			req:     contactRequest{FirstName: "Bob", LastName: "Martin", Email: "bob@example.com", Company: strings.Repeat("é", 151)},
+			wantErr: "company is too long",
+		},
+		{
+			name:    "message too long",
+			req:     contactRequest{FirstName: "Bob", LastName: "Martin", Email: "bob@example.com", Message: strings.Repeat("é", 2001)},
+			wantErr: "message is too long",
 		},
 	}
 
@@ -73,13 +90,14 @@ func TestContactRequestValidate(t *testing.T) {
 }
 
 func TestContactRequestValidateTrimsFields(t *testing.T) {
-	req := contactRequest{Name: "  Bob  ", Email: " bob@example.com ", Body: "\n Hello \n"}
+	req := contactRequest{FirstName: "  Bob  ", LastName: " Martin ", Email: " bob@example.com ", Company: " Acme ", Message: "\n Hello \n"}
 
 	if err := req.validate(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if req.Name != "Bob" || req.Email != "bob@example.com" || req.Body != "Hello" {
+	want := contactRequest{FirstName: "Bob", LastName: "Martin", Email: "bob@example.com", Company: "Acme", Message: "Hello"}
+	if req != want {
 		t.Errorf("fields not trimmed: %+v", req)
 	}
 }

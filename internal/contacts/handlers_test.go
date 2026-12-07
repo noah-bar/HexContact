@@ -47,7 +47,7 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder) map[string]string {
 func TestContactSendsMail(t *testing.T) {
 	mailer := &fakeMailer{}
 
-	rec := doContact(t, mailer, `{"name":"Bob","email":"bob@example.com","body":"Hello","website":""}`)
+	rec := doContact(t, mailer, `{"firstName":"Bob","lastName":"Martin","email":"bob@example.com","company":"Acme","message":"Hello","website":""}`)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -61,19 +61,27 @@ func TestContactSendsMail(t *testing.T) {
 	if mailer.replyTo != "bob@example.com" {
 		t.Errorf("replyTo = %q, want bob@example.com", mailer.replyTo)
 	}
-	if !strings.Contains(mailer.subject, "Bob") {
+	if !strings.Contains(mailer.subject, "Bob Martin") {
 		t.Errorf("subject = %q, want it to contain the name", mailer.subject)
 	}
-	for _, want := range []string{"Bob", "bob@example.com", "Hello"} {
+	for _, want := range []string{"Bob", "Martin", "bob@example.com", "Acme", "Hello"} {
 		if !strings.Contains(mailer.body, want) {
 			t.Errorf("body = %q, want it to contain %q", mailer.body, want)
 		}
 	}
 }
 
+func TestContactAcceptsNullOptionals(t *testing.T) {
+	mailer := &fakeMailer{}
+	rec := doContact(t, mailer, `{"firstName":"Bob","lastName":"Martin","email":"bob@example.com","company":null,"message":null,"website":null}`)
+	if rec.Code != http.StatusOK || !mailer.called || !strings.Contains(mailer.subject, "Bob Martin") {
+		t.Fatalf("status = %d, mail sent = %t, subject = %q", rec.Code, mailer.called, mailer.subject)
+	}
+}
+
 func TestContactHoneypotRespondsWithoutSendingMail(t *testing.T) {
 	for _, body := range []string{
-		`{"name":"Bob","email":"bob@example.com","website":"https://example.com"}`,
+		`{"firstName":"Bob","lastName":"Martin","email":"bob@example.com","website":"https://example.com"}`,
 		`{"website":" https://example.com "}`,
 	} {
 		mailer := &fakeMailer{}
@@ -98,8 +106,10 @@ func TestContactRejectsBadRequests(t *testing.T) {
 		wantErr string
 	}{
 		{"invalid JSON", `{not json`, "Invalid request body"},
-		{"validation error", `{"name":"","email":"bob@example.com"}`, "name is required"},
-		{"header injection", `{"name":"Bob\r\nBcc: x@y.com","email":"bob@example.com"}`, "name is invalid"},
+		{"validation error", `{"firstName":"","lastName":"Martin","email":"bob@example.com"}`, "firstName is required"},
+		{"null required name", `{"firstName":null,"lastName":"Martin","email":"bob@example.com"}`, "firstName is required"},
+		{"invalid first name type", `{"firstName":42,"lastName":"Martin","email":"bob@example.com"}`, "Invalid request body"},
+		{"first name with line break", `{"firstName":"Bob\r\nextra","lastName":"Martin","email":"bob@example.com"}`, "firstName is invalid"},
 	}
 
 	for _, tt := range tests {
@@ -128,7 +138,7 @@ func TestContactMailFailure(t *testing.T) {
 
 	mailer := &fakeMailer{err: errors.New("smtp down")}
 
-	rec := doContact(t, mailer, `{"name":"Bob","email":"bob@example.com","body":"Hello"}`)
+	rec := doContact(t, mailer, `{"firstName":"Bob","lastName":"Martin","email":"bob@example.com","message":"Hello"}`)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
