@@ -2,6 +2,7 @@ package contacts
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -30,6 +31,10 @@ func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := req.validate(); err != nil {
+		if errors.Is(err, errHoneypot) {
+			helpers.WriteOK(w, map[string]string{"status": "sent"})
+			return
+		}
 		helpers.WriteErr(w, map[string]string{"error": err.Error()})
 		return
 	}

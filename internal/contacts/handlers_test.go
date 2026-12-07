@@ -47,7 +47,7 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder) map[string]string {
 func TestContactSendsMail(t *testing.T) {
 	mailer := &fakeMailer{}
 
-	rec := doContact(t, mailer, `{"name":"Bob","email":"bob@example.com","body":"Hello"}`)
+	rec := doContact(t, mailer, `{"name":"Bob","email":"bob@example.com","body":"Hello","website":""}`)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -67,6 +67,26 @@ func TestContactSendsMail(t *testing.T) {
 	for _, want := range []string{"Bob", "bob@example.com", "Hello"} {
 		if !strings.Contains(mailer.body, want) {
 			t.Errorf("body = %q, want it to contain %q", mailer.body, want)
+		}
+	}
+}
+
+func TestContactHoneypotRespondsWithoutSendingMail(t *testing.T) {
+	for _, body := range []string{
+		`{"name":"Bob","email":"bob@example.com","website":"https://example.com"}`,
+		`{"website":" https://example.com "}`,
+	} {
+		mailer := &fakeMailer{}
+		rec := doContact(t, mailer, body)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if got := decode(t, rec); len(got) != 1 || got["status"] != "sent" {
+			t.Errorf("response = %v, want status sent", got)
+		}
+		if mailer.called {
+			t.Error("mailer should not be called")
 		}
 	}
 }

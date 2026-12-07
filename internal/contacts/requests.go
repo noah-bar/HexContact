@@ -6,23 +6,31 @@ import (
 	"strings"
 )
 
+var errHoneypot = errors.New("website must be empty")
+
 type ContactRequest struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Body  string `json:"body"`
+
+	// Honey pote
+	Website string `json:"website"`
 }
 
 func (req *ContactRequest) validate() error {
 	req.Name = strings.TrimSpace(req.Name)
 	req.Email = strings.TrimSpace(req.Email)
 	req.Body = strings.TrimSpace(req.Body)
+	req.Website = strings.TrimSpace(req.Website)
+
+	if req.Website != "" {
+		return errHoneypot
+	}
 
 	if req.Name == "" {
 		return errors.New("name is required")
 	}
 
-	// Le nom part dans l'en-tête Subject : on refuse les retours à la ligne
-	// pour empêcher l'injection d'en-têtes (ex. "Bob\r\nBcc: x@y.com").
 	if strings.ContainsAny(req.Name, "\r\n") {
 		return errors.New("name is invalid")
 	}

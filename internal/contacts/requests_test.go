@@ -20,6 +20,10 @@ func TestContactRequestValidate(t *testing.T) {
 			req:  ContactRequest{Name: "Bob", Email: "bob@example.com"},
 		},
 		{
+			name: "whitespace-only website is allowed",
+			req:  ContactRequest{Name: "Bob", Email: "bob@example.com", Website: " \t "},
+		},
+		{
 			name:    "missing name",
 			req:     ContactRequest{Name: "   ", Email: "bob@example.com"},
 			wantErr: "name is required",
