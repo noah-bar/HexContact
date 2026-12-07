@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"hex-tech.ch/hex-contact/internal/cors"
 )
 
 func TestContactRouteRateLimit(t *testing.T) {
@@ -44,5 +46,50 @@ func TestContactRouteRateLimit(t *testing.T) {
 
 	if rec := post("/api/contact", "192.0.2.2", "1000"); rec.Code != http.StatusBadRequest {
 		t.Errorf("other IP: got status %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestContactCORS(t *testing.T) {
+	const allowedOrigin = "https://example.ch"
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, Deps{})
+	handler := cors.Wrap(mux, []string{allowedOrigin})
+
+	request := func(method, origin, requestedHeaders string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "/api/v1/contact", strings.NewReader("{}"))
+		req.Header.Set("Origin", origin)
+		if method == http.MethodOptions {
+			req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+			req.Header.Set("Access-Control-Request-Headers", requestedHeaders)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	preflight := request(http.MethodOptions, allowedOrigin, "content-type, accept-language")
+	if preflight.Code != http.StatusNoContent || preflight.Header().Get("Access-Control-Allow-Origin") != allowedOrigin ||
+		preflight.Header().Get("Access-Control-Allow-Methods") != http.MethodPost {
+		t.Fatalf("unexpected preflight response: %d %v", preflight.Code, preflight.Header())
+	}
+
+	for _, rec := range []*httptest.ResponseRecorder{
+		request(http.MethodOptions, "https://other.example", "content-type"),
+		request(http.MethodOptions, allowedOrigin, "authorization"),
+	} {
+		if rec.Code != http.StatusBadRequest || rec.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Errorf("preflight should be denied: %d %v", rec.Code, rec.Header())
+		}
+	}
+
+	for range 5 {
+		rec := request(http.MethodPost, allowedOrigin, "")
+		if rec.Code != http.StatusBadRequest || rec.Header().Get("Access-Control-Allow-Origin") != allowedOrigin {
+			t.Fatalf("unexpected contact response: %d %v", rec.Code, rec.Header())
+		}
+	}
+	rec := request(http.MethodPost, allowedOrigin, "")
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Access-Control-Allow-Origin") != allowedOrigin {
+		t.Errorf("unexpected rate limit response: %d %v", rec.Code, rec.Header())
 	}
 }

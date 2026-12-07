@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"hex-tech.ch/hex-contact/internal/config"
+	"hex-tech.ch/hex-contact/internal/cors"
 	"hex-tech.ch/hex-contact/internal/mail"
 	"hex-tech.ch/hex-contact/internal/routes"
 )
@@ -22,5 +23,5 @@ func main() {
 
 	addr := ":" + cfg.Port
 	log.Println("listening on " + addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	log.Fatal(http.ListenAndServe(addr, cors.Wrap(mux, cfg.CORSOrigins)))
 }

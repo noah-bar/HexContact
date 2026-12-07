@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -9,8 +11,9 @@ import (
 )
 
 type Config struct {
-	Port string
-	Mail mail.Config
+	Port        string
+	CORSOrigins []string
+	Mail        mail.Config
 }
 
 func Load() (Config, error) {
@@ -22,9 +25,19 @@ func Load() (Config, error) {
 	if port == "" {
 		port = "3000"
 	}
+	origins := []string{"*"}
+	if value := os.Getenv("CORS_ORIGINS"); value != "" {
+		if err := json.Unmarshal([]byte(value), &origins); err != nil {
+			return Config{}, fmt.Errorf("parse CORS_ORIGINS: %w", err)
+		}
+		if origins == nil {
+			return Config{}, errors.New("CORS_ORIGINS must be a JSON array")
+		}
+	}
 
 	return Config{
-		Port: port,
+		Port:        port,
+		CORSOrigins: origins,
 		Mail: mail.Config{
 			Host:     env.Must("SMTP_HOST"),
 			Port:     env.Must("SMTP_PORT"),
