@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"hex-tech.ch/hex-contact/internal/clientip"
 	"hex-tech.ch/hex-contact/internal/cors"
 )
 
@@ -91,5 +92,35 @@ func TestContactCORS(t *testing.T) {
 	rec := request(http.MethodPost, allowedOrigin, "")
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Access-Control-Allow-Origin") != allowedOrigin {
 		t.Errorf("unexpected rate limit response: %d %v", rec.Code, rec.Header())
+	}
+}
+
+func TestContactRouteRateLimitBehindProxy(t *testing.T) {
+	resolver, err := clientip.NewResolver([]string{"127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, Deps{ClientIP: resolver})
+
+	post := func(clientIP string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/contact", strings.NewReader("{}"))
+		req.RemoteAddr = "127.0.0.1:4000"
+		req.Header.Set("X-Forwarded-For", clientIP)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	for i := range 5 {
+		if code := post("203.0.113.10"); code != http.StatusBadRequest {
+			t.Fatalf("request %d: got status %d, want %d", i+1, code, http.StatusBadRequest)
+		}
+	}
+	if code := post("203.0.113.10"); code != http.StatusTooManyRequests {
+		t.Errorf("got status %d, want %d", code, http.StatusTooManyRequests)
+	}
+	if code := post("203.0.113.11"); code != http.StatusBadRequest {
+		t.Errorf("other client: got status %d, want %d", code, http.StatusBadRequest)
 	}
 }

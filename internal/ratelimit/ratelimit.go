@@ -1,7 +1,6 @@
 package ratelimit
 
 import (
-	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -50,17 +49,12 @@ func (l *limiter) retryAfter(ip string, now time.Time) time.Duration {
 	return 0
 }
 
-// Wrap limits requests per remote IP over the given window.
-func Wrap(next http.Handler, limit int, window time.Duration) http.Handler {
+// Wrap limits requests per key over the given window.
+func Wrap(next http.Handler, limit int, window time.Duration, key func(*http.Request) string) http.Handler {
 	l := &limiter{limit: limit, window: window, clients: make(map[string]requestWindow)}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			ip = r.RemoteAddr
-		}
-
-		if wait := l.retryAfter(ip, time.Now()); wait > 0 {
+		if wait := l.retryAfter(key(r), time.Now()); wait > 0 {
 			seconds := int((wait + time.Second - 1) / time.Second)
 			w.Header().Set("Retry-After", strconv.Itoa(seconds))
 			helpers.WriteJSON(w, map[string]string{"error": "Too many requests"}, http.StatusTooManyRequests)
