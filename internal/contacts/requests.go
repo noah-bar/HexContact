@@ -1,14 +1,21 @@
 package contacts
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/mail"
 	"strings"
 	"unicode/utf8"
 )
 
-var errHoneypot = errors.New("website must be empty")
+const maxBodyBytes = 16 << 10
+
+var (
+	errHoneypot     = errors.New("website must be empty")
+	errBodyTooLarge = errors.New("request body too large")
+)
 
 type contactRequest struct {
 	FirstName string `json:"firstName"`
@@ -19,6 +26,18 @@ type contactRequest struct {
 
 	// Honeypot
 	Website string `json:"website"`
+}
+
+func decodeContactRequest(w http.ResponseWriter, r *http.Request) (contactRequest, error) {
+	var req contactRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&req); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return contactRequest{}, errBodyTooLarge
+		}
+		return contactRequest{}, err
+	}
+	return req, nil
 }
 
 func (req *contactRequest) validate() error {

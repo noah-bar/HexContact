@@ -151,3 +151,18 @@ func TestContactMailFailure(t *testing.T) {
 		t.Error("internal error leaked to client")
 	}
 }
+
+func TestContactRejectsLargeBody(t *testing.T) {
+	mailer := &fakeMailer{}
+	body := `{"firstName":"Bob","lastName":"Martin","email":"bob@example.com","message":"` +
+		strings.Repeat("a", maxBodyBytes) + `"}`
+
+	rec := doContact(t, mailer, body)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusRequestEntityTooLarge)
+	}
+	if mailer.called {
+		t.Error("mailer should not be called")
+	}
+}

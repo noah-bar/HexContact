@@ -1,7 +1,6 @@
 package contacts
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -23,9 +22,13 @@ func NewHandler(mailer mailSender) *Handler {
 }
 
 func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
-	var req contactRequest
+	req, err := decodeContactRequest(w, r)
+	if errors.Is(err, errBodyTooLarge) {
+		helpers.WriteJSON(w, map[string]string{"error": "Request body too large"}, http.StatusRequestEntityTooLarge)
+		return
+	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err != nil {
 		helpers.WriteErr(w, map[string]string{"error": "Invalid request body"})
 		return
 	}
