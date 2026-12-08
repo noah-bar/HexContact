@@ -82,10 +82,19 @@ func TestLoadInvalidKey(t *testing.T) {
 	}
 }
 
-func TestMust(t *testing.T) {
-	t.Setenv("ENV_TEST_MUST", "value")
-
-	if got := Must("ENV_TEST_MUST"); got != "value" {
-		t.Errorf("Must = %q, want value", got)
+func TestUnquote(t *testing.T) {
+	tests := map[string]string{
+		`"double"`:              "double",
+		`'single'`:              "single",
+		`"mismatch'`:            `"mismatch'`,
+		`"`:                     `"`,
+		`""`:                    "",
+		`["a","b"]`:             `["a","b"]`,
+		`"keep "inner" quotes"`: `keep "inner" quotes`,
+	}
+	for in, want := range tests {
+		if got := unquote(in); got != want {
+			t.Errorf("unquote(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
