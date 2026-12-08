@@ -24,12 +24,12 @@ func NewHandler(mailer mailSender) *Handler {
 func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
 	req, err := decodeContactRequest(w, r)
 	if errors.Is(err, errBodyTooLarge) {
-		helpers.WriteJSON(w, map[string]string{"error": "Request body too large"}, http.StatusRequestEntityTooLarge)
+		helpers.WriteError(w, http.StatusRequestEntityTooLarge, "body_too_large", "Request body too large")
 		return
 	}
 
 	if err != nil {
-		helpers.WriteErr(w, map[string]string{"error": "Invalid request body"})
+		helpers.WriteError(w, http.StatusUnprocessableEntity, "invalid_body", "Invalid request body")
 		return
 	}
 
@@ -38,7 +38,9 @@ func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
 			helpers.WriteOK(w, map[string]string{"status": "sent"})
 			return
 		}
-		helpers.WriteErr(w, map[string]string{"error": err.Error()})
+		if validationErr, ok := errors.AsType[*validationError](err); ok {
+			helpers.WriteError(w, http.StatusUnprocessableEntity, validationErr.Code, validationErr.Message)
+		}
 		return
 	}
 
@@ -48,7 +50,7 @@ func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.mailer.Send(subject, body, req.Email); err != nil {
 		log.Printf("contact: send mail: %v", err)
-		helpers.WriteJSON(w, map[string]string{"error": "Could not send message"}, http.StatusInternalServerError)
+		helpers.WriteError(w, http.StatusInternalServerError, "send_failed", "Could not send message")
 		return
 	}
 

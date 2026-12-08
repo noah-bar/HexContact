@@ -27,8 +27,8 @@ func TestContactRouteRateLimit(t *testing.T) {
 	}
 
 	for i := range 5 {
-		if rec := post("/api/v1/contact", "192.0.2.1", strconv.Itoa(1000+i)); rec.Code != http.StatusBadRequest {
-			t.Fatalf("request %d: got status %d, want %d", i+1, rec.Code, http.StatusBadRequest)
+		if rec := post("/api/v1/contact", "192.0.2.1", strconv.Itoa(1000+i)); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("request %d: got status %d, want %d", i+1, rec.Code, http.StatusUnprocessableEntity)
 		}
 	}
 
@@ -41,12 +41,12 @@ func TestContactRouteRateLimit(t *testing.T) {
 		t.Errorf("invalid Retry-After: %q", rec.Header().Get("Retry-After"))
 	}
 	var body map[string]string
-	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil || body["error"] != "Too many requests" {
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil || body["code"] != "too_many_requests" || body["error"] != "Too many requests" {
 		t.Errorf("unexpected response: %v, decode error: %v", body, err)
 	}
 
-	if rec := post("/api/contact", "192.0.2.2", "1000"); rec.Code != http.StatusBadRequest {
-		t.Errorf("other IP: got status %d, want %d", rec.Code, http.StatusBadRequest)
+	if rec := post("/api/contact", "192.0.2.2", "1000"); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("other IP: got status %d, want %d", rec.Code, http.StatusUnprocessableEntity)
 	}
 }
 
@@ -85,7 +85,7 @@ func TestContactCORS(t *testing.T) {
 
 	for range 5 {
 		rec := request(http.MethodPost, allowedOrigin, "")
-		if rec.Code != http.StatusBadRequest || rec.Header().Get("Access-Control-Allow-Origin") != allowedOrigin {
+		if rec.Code != http.StatusUnprocessableEntity || rec.Header().Get("Access-Control-Allow-Origin") != allowedOrigin {
 			t.Fatalf("unexpected contact response: %d %v", rec.Code, rec.Header())
 		}
 	}
@@ -113,14 +113,14 @@ func TestContactRouteRateLimitBehindProxy(t *testing.T) {
 	}
 
 	for i := range 5 {
-		if code := post("203.0.113.10"); code != http.StatusBadRequest {
-			t.Fatalf("request %d: got status %d, want %d", i+1, code, http.StatusBadRequest)
+		if code := post("203.0.113.10"); code != http.StatusUnprocessableEntity {
+			t.Fatalf("request %d: got status %d, want %d", i+1, code, http.StatusUnprocessableEntity)
 		}
 	}
 	if code := post("203.0.113.10"); code != http.StatusTooManyRequests {
 		t.Errorf("got status %d, want %d", code, http.StatusTooManyRequests)
 	}
-	if code := post("203.0.113.11"); code != http.StatusBadRequest {
-		t.Errorf("other client: got status %d, want %d", code, http.StatusBadRequest)
+	if code := post("203.0.113.11"); code != http.StatusUnprocessableEntity {
+		t.Errorf("other client: got status %d, want %d", code, http.StatusUnprocessableEntity)
 	}
 }

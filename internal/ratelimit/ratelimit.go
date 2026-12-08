@@ -57,7 +57,7 @@ func Wrap(next http.Handler, limit int, window time.Duration, key func(*http.Req
 		if wait := l.retryAfter(key(r), time.Now()); wait > 0 {
 			seconds := int((wait + time.Second - 1) / time.Second)
 			w.Header().Set("Retry-After", strconv.Itoa(seconds))
-			helpers.WriteJSON(w, map[string]string{"error": "Too many requests"}, http.StatusTooManyRequests)
+			helpers.WriteError(w, http.StatusTooManyRequests, "too_many_requests", "Too many requests")
 			return
 		}
 

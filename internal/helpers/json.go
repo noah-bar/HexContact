@@ -18,6 +18,6 @@ func WriteOK(w http.ResponseWriter, data any) {
 	WriteJSON(w, data, http.StatusOK)
 }
 
-func WriteErr(w http.ResponseWriter, data any) {
-	WriteJSON(w, data, http.StatusBadRequest)
+func WriteError(w http.ResponseWriter, status int, code, message string) {
+	WriteJSON(w, map[string]string{"code": code, "error": message}, status)
 }

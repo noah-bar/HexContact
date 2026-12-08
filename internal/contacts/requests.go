@@ -40,6 +40,17 @@ func decodeContactRequest(w http.ResponseWriter, r *http.Request) (contactReques
 	return req, nil
 }
 
+type validationError struct {
+	Code    string
+	Message string
+}
+
+func (e *validationError) Error() string { return e.Message }
+
+func invalid(code, format string, args ...any) error {
+	return &validationError{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
 func (req *contactRequest) validate() error {
 	req.FirstName = strings.TrimSpace(req.FirstName)
 	req.LastName = strings.TrimSpace(req.LastName)
@@ -52,35 +63,35 @@ func (req *contactRequest) validate() error {
 		return errHoneypot
 	}
 
-	if err := validateName("firstName", req.FirstName); err != nil {
+	if err := validateName("firstName", "first_name", req.FirstName); err != nil {
 		return err
 	}
-	if err := validateName("lastName", req.LastName); err != nil {
+	if err := validateName("lastName", "last_name", req.LastName); err != nil {
 		return err
 	}
 	addr, err := mail.ParseAddress(req.Email)
 	if err != nil || req.Email != addr.Address {
-		return errors.New("email is invalid")
+		return invalid("email_invalid", "email is invalid")
 	}
 
 	if utf8.RuneCountInString(req.Company) > 150 {
-		return errors.New("company is too long")
+		return invalid("company_too_long", "company is too long")
 	}
 	if utf8.RuneCountInString(req.Message) > 2000 {
-		return errors.New("message is too long")
+		return invalid("message_too_long", "message is too long")
 	}
 	return nil
 }
 
-func validateName(field, value string) error {
+func validateName(field, code, value string) error {
 	if value == "" {
-		return fmt.Errorf("%s is required", field)
+		return invalid(code+"_required", "%s is required", field)
 	}
 	if strings.ContainsAny(value, "\r\n") {
-		return fmt.Errorf("%s is invalid", field)
+		return invalid(code+"_invalid", "%s is invalid", field)
 	}
 	if utf8.RuneCountInString(value) > 100 {
-		return fmt.Errorf("%s is too long", field)
+		return invalid(code+"_too_long", "%s is too long", field)
 	}
 	return nil
 }

@@ -101,15 +101,17 @@ func TestContactHoneypotRespondsWithoutSendingMail(t *testing.T) {
 
 func TestContactRejectsBadRequests(t *testing.T) {
 	tests := []struct {
-		name    string
-		body    string
-		wantErr string
+		name     string
+		body     string
+		wantCode string
+		wantErr  string
 	}{
-		{"invalid JSON", `{not json`, "Invalid request body"},
-		{"validation error", `{"firstName":"","lastName":"Martin","email":"bob@example.com"}`, "firstName is required"},
-		{"null required name", `{"firstName":null,"lastName":"Martin","email":"bob@example.com"}`, "firstName is required"},
-		{"invalid first name type", `{"firstName":42,"lastName":"Martin","email":"bob@example.com"}`, "Invalid request body"},
-		{"first name with line break", `{"firstName":"Bob\r\nextra","lastName":"Martin","email":"bob@example.com"}`, "firstName is invalid"},
+		{"invalid JSON", `{not json`, "invalid_body", "Invalid request body"},
+		{"validation error", `{"firstName":"","lastName":"Martin","email":"bob@example.com"}`, "first_name_required", "firstName is required"},
+		{"null required name", `{"firstName":null,"lastName":"Martin","email":"bob@example.com"}`, "first_name_required", "firstName is required"},
+		{"invalid first name type", `{"firstName":42,"lastName":"Martin","email":"bob@example.com"}`, "invalid_body", "Invalid request body"},
+		{"first name with line break", `{"firstName":"Bob\r\nextra","lastName":"Martin","email":"bob@example.com"}`, "first_name_invalid", "firstName is invalid"},
+		{"invalid email", `{"firstName":"Bob","lastName":"Martin","email":"nope"}`, "email_invalid", "email is invalid"},
 	}
 
 	for _, tt := range tests {
@@ -118,11 +120,11 @@ func TestContactRejectsBadRequests(t *testing.T) {
 
 			rec := doContact(t, mailer, tt.body)
 
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+			if rec.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
 			}
-			if got := decode(t, rec); got["error"] != tt.wantErr {
-				t.Errorf("error = %q, want %q", got["error"], tt.wantErr)
+			if got := decode(t, rec); got["code"] != tt.wantCode || got["error"] != tt.wantErr {
+				t.Errorf("response = %v, want code %q and error %q", got, tt.wantCode, tt.wantErr)
 			}
 			if mailer.called {
 				t.Error("mailer should not be called")
@@ -144,8 +146,8 @@ func TestContactMailFailure(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 	got := decode(t, rec)
-	if got["error"] != "Could not send message" {
-		t.Errorf("error = %q, want generic message", got["error"])
+	if got["code"] != "send_failed" || got["error"] != "Could not send message" {
+		t.Errorf("response = %v, want generic send_failed error", got)
 	}
 	if strings.Contains(got["error"], "smtp down") {
 		t.Error("internal error leaked to client")
@@ -161,6 +163,9 @@ func TestContactRejectsLargeBody(t *testing.T) {
 
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusRequestEntityTooLarge)
+	}
+	if got := decode(t, rec); got["code"] != "body_too_large" {
+		t.Errorf("response = %v, want code body_too_large", got)
 	}
 	if mailer.called {
 		t.Error("mailer should not be called")
