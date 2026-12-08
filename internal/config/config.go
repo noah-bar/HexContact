@@ -5,15 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"hex-tech.ch/hex-contact/internal/env"
 	"hex-tech.ch/hex-contact/internal/mail"
 )
 
 type Config struct {
-	Port        string
-	CORSOrigins []string
-	Mail        mail.Config
+	Host           string
+	Port           string
+	CORSOrigins    []string
+	TrustedProxies []string
+	Mail           mail.Config
 }
 
 func Load() (Config, error) {
@@ -26,25 +29,55 @@ func Load() (Config, error) {
 		port = "3000"
 	}
 	origins := []string{"*"}
-	if value := os.Getenv("CORS_ORIGINS"); value != "" {
-		if err := json.Unmarshal([]byte(value), &origins); err != nil {
-			return Config{}, fmt.Errorf("parse CORS_ORIGINS: %w", err)
+	if err := parseList("CORS_ORIGINS", &origins); err != nil {
+		return Config{}, err
+	}
+	var trustedProxies []string
+	if err := parseList("TRUSTED_PROXIES", &trustedProxies); err != nil {
+		return Config{}, err
+	}
+
+	var missing []string
+	require := func(key string) string {
+		value := os.Getenv(key)
+		if value == "" {
+			missing = append(missing, key)
 		}
-		if origins == nil {
-			return Config{}, errors.New("CORS_ORIGINS must be a JSON array")
-		}
+		return value
+	}
+	mailCfg := mail.Config{
+		Host:     require("SMTP_HOST"),
+		Port:     require("SMTP_PORT"),
+		Username: require("SMTP_USERNAME"),
+		Password: require("SMTP_PASSWORD"),
+		From:     os.Getenv("MAIL_FROM"),
+		To:       require("MAIL_TO_CONTACT"),
+	}
+	if len(missing) > 0 {
+		return Config{}, fmt.Errorf("missing required env vars: %s", strings.Join(missing, ", "))
 	}
 
 	return Config{
-		Port:        port,
-		CORSOrigins: origins,
-		Mail: mail.Config{
-			Host:     env.Must("SMTP_HOST"),
-			Port:     env.Must("SMTP_PORT"),
-			Username: env.Must("SMTP_USERNAME"),
-			Password: env.Must("SMTP_PASSWORD"),
-			From:     os.Getenv("MAIL_FROM"),
-			To:       env.Must("MAIL_TO_CONTACT"),
-		},
+		Host:           os.Getenv("HOST"),
+		Port:           port,
+		CORSOrigins:    origins,
+		TrustedProxies: trustedProxies,
+		Mail:           mailCfg,
 	}, nil
+}
+
+func parseList(key string, dst *[]string) error {
+	value := os.Getenv(key)
+	if value == "" {
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal([]byte(value), &list); err != nil {
+		return fmt.Errorf("parse %s: %w", key, err)
+	}
+	if list == nil {
+		return errors.New(key + " must be a JSON array")
+	}
+	*dst = list
+	return nil
 }
