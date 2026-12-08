@@ -2,7 +2,7 @@
 
 Minimal Go service that handles a contact form and sends an email via SMTP. Standard library only.
 
-> The previous Python (FastAPI) implementation is archived on the `python` branch.
+> The previous Python (FastAPI) implementation is archived under the `python-final` tag.
 
 ## Features
 
